@@ -35,3 +35,4 @@ data/
 # Misc
 a.out
 .DS_Store
+outputs/

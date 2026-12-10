@@ -25,7 +25,7 @@ Accuracy (%) on the validation splits (CSQA: 1,221 questions, OBQA: 500 question
 | Phi-4 (14B) | LoRA | 55.7M (0.38%) | **84.3** | **95.6** |
 | Phi-4 (14B) | QLoRA (4-bit) | 55.7M (0.38%) | 84.0 | **95.6** |
 
-RoBERTa-large numbers are the best validation epoch. Phi-4 zero-shot on OBQA uses its chat template; on CSQA it uses the raw prompt.
+RoBERTa-large numbers are the best validation epoch (CSQA: 4 epochs, OBQA: 10 epochs). Phi-4 zero-shot on OBQA uses its chat template; on CSQA it uses the raw prompt.
 
 ### Effect of sampling temperature (zero-shot)
 
@@ -89,7 +89,9 @@ export HF_TOKEN=<your Hugging Face read token>
 - **LLM experiments:** open `notebooks/llm_zero_shot_and_peft.ipynb` and run the sections in order. Each fine-tuning section saves its LoRA adapter locally (for example `./lora-phi4-csqa-obqa`), and the following evaluation cell reloads it with `PeftModel.from_pretrained`.
 - **RoBERTa baseline:** run `notebooks/roberta_baseline.ipynb`, or the script version:
   ```bash
-  cd src/roberta_baseline && python trainer.py
+  cd src/roberta_baseline
+  python trainer.py                   # trains and evaluates on both CSQA and OBQA
+  python trainer.py --datasets obqa   # or a single dataset
   ```
 
 **Hardware:** LoRA on Phi-4 in fp16 needs roughly 40 GB or more of GPU memory (spread across GPUs with `device_map="auto"`). QLoRA brings Llama 3.1 8B within reach of a single 24 GB GPU.

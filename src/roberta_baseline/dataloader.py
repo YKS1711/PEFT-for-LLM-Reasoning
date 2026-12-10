@@ -1,76 +1,61 @@
+"""Dataset loading and multiple-choice tokenization for the RoBERTa-large baseline.
+
+Nothing is downloaded at import time: call `load_tokenized_datasets()` explicitly.
+"""
 from datasets import load_dataset
 from transformers import AutoTokenizer
 
-# Loading datasets
-csqa_data = load_dataset("commonsense_qa")
-obqa_data = load_dataset("openbookqa", "additional")
-
-# Tokenization
-model_checkpoint = "roberta-large"
-tokenizer = AutoTokenizer.from_pretrained(model_checkpoint)
-
-print("Tokenizer initialised succesfully")
+MODEL_CHECKPOINT = "roberta-large"
+LABEL_MAP = {"A": 0, "B": 1, "C": 2, "D": 3, "E": 4}
 
 
+def _labels(examples, n):
+    """Map answer letters to integer labels; unlabeled examples (e.g. test splits) get -100."""
+    keys = examples.get("answerKey") or [None] * n
+    return [LABEL_MAP.get(k, -100) if k else -100 for k in keys]
 
 
-def preprocess_csqa(examples):
-    question_headers = examples["question"]
-    choices = examples["choices"] 
+def _tokenize_choices(tokenizer, firsts, choices, num_choices):
+    first_sentences, second_sentences = [], []
+    for first, choice in zip(firsts, choices):
+        texts = choice["text"]
+        first_sentences.extend([first] * len(texts))
+        second_sentences.extend(texts)
 
-    first_sentences = []
-    second_sentences = []
-    
-    # Iterate through each example in the batch
-    for i, question in enumerate(question_headers):
-        choice_texts = choices[i]['text']
-        first_sentences.extend([question] * len(choice_texts))
-        second_sentences.extend(choice_texts)
-        
-    tokenized_examples = tokenizer(first_sentences, second_sentences, truncation=True)
-    
-    # Reshape the tokenized outputs
-    num_choices = 5 
-    reshaped_examples = {
-        k: [v[i:i+num_choices] for i in range(0, len(v), num_choices)] 
-        for k, v in tokenized_examples.items()
+    tokenized = tokenizer(first_sentences, second_sentences, truncation=True)
+    return {
+        k: [v[i:i + num_choices] for i in range(0, len(v), num_choices)]
+        for k, v in tokenized.items()
     }
-    
-    if examples.get("answerKey") is None:
-        missing_counts += 1
-        
-    reshaped_examples["answerKey"] = examples.get("answerKey", [None]*len(reshaped_examples["input_ids"]))
-    
-    return reshaped_examples
 
 
-def preprocess_obqa(examples):
-    question_plus_fact = [
-        fact + " " + q 
-        for fact, q in zip(examples["fact1"], examples["question_stem"])
-    ]
-    choices = examples["choices"] # This is a LIST of dictionaries
+def preprocess_csqa(examples, tokenizer):
+    out = _tokenize_choices(tokenizer, examples["question"], examples["choices"], num_choices=5)
+    out["label"] = _labels(examples, len(out["input_ids"]))
+    return out
 
-    first_sentences = []
-    second_sentences = [] # <-- Fixed typo from "setences"
-    
-    # Iterate through each example in the batch
-    for i, qpf in enumerate(question_plus_fact):
-        choice_texts = choices[i]['text']
-        first_sentences.extend([qpf] * len(choice_texts))
-        second_sentences.extend(choice_texts)
-    
-    tokenized_examples = tokenizer(first_sentences, second_sentences, truncation=True)
 
-    # Reshape for OBQA's 4 choices
-    num_choices = 4
-    # The dictionary comprehension was missing .items() at the end
-    reshaped_examples = {k: [v[i:i+num_choices] for i in range(0, len(v), num_choices)] for k, v in tokenized_examples.items()}
+def preprocess_obqa(examples, tokenizer):
+    # Prepend the supporting science fact to the question stem.
+    firsts = [f"{fact} {q}" for fact, q in zip(examples["fact1"], examples["question_stem"])]
+    out = _tokenize_choices(tokenizer, firsts, examples["choices"], num_choices=4)
+    out["label"] = _labels(examples, len(out["input_ids"]))
+    return out
 
-    reshaped_examples["answerKey"] = examples["answerKey"]
-    return reshaped_examples
 
-missing_counts = 0
-tokenized_csqa = csqa_data.map(preprocess_csqa, batched=True)
-print(f"Number of missing answerKey in CSQA: {missing_counts}")
-tokenized_obqa = obqa_data.map(preprocess_obqa, batched=True)
+def load_tokenized_datasets(model_checkpoint=MODEL_CHECKPOINT):
+    """Download CSQA and OBQA, tokenize them, and return (tokenizer, tokenized_csqa, tokenized_obqa)."""
+    tokenizer = AutoTokenizer.from_pretrained(model_checkpoint)
+
+    csqa = load_dataset("commonsense_qa")
+    obqa = load_dataset("openbookqa", "additional")
+
+    tokenized_csqa = csqa.map(
+        preprocess_csqa, batched=True, fn_kwargs={"tokenizer": tokenizer},
+        remove_columns=csqa["train"].column_names,
+    )
+    tokenized_obqa = obqa.map(
+        preprocess_obqa, batched=True, fn_kwargs={"tokenizer": tokenizer},
+        remove_columns=obqa["train"].column_names,
+    )
+    return tokenizer, tokenized_csqa, tokenized_obqa
