@@ -1,0 +1,11 @@
+torch>=2.1
+transformers>=4.46
+datasets>=2.20
+peft>=0.12
+accelerate>=0.33
+bitsandbytes>=0.43
+huggingface_hub>=0.24
+numpy
+pandas
+tqdm
+jupyter

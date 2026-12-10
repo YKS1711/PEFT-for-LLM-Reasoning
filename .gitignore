@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Secrets
+.env
+*.token
+
+# Model weights, checkpoints and training outputs (too large for git)
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.ckpt
+checkpoint-*/
+csqa_model/
+obqa_model/
+*lora-*/
+*-lora-adapter/
+final_lora_adapter/
+runs/
+wandb/
+
+# Hugging Face caches and datasets
+.cache/
+data/
+
+# Misc
+a.out
+.DS_Store
